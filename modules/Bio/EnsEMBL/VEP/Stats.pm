@@ -241,7 +241,7 @@ sub log_VariationFeature {
   $stats->{var_cons}->{$vf->display_consequence}++;
 
   # known variants
-  $stats->{existing}++ if $vf->{existing};
+  $stats->{existing}++ if $vf->{existing} && scalar @{$vf->{existing}};
 
   # get stats
   my $so_term = $vf->class_SO_term;
