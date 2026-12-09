@@ -155,8 +155,6 @@ is_deeply(
   'log_VariationFeature 3'
 );
 
-# https://github.com/Ensembl/ensembl-vep/issues/2082
-# An empty "existing" array means that no known variant matched.
 {
   $s = Bio::EnsEMBL::VEP::Stats->new;
 
@@ -470,7 +468,7 @@ SKIP: {
 }
 
 # https://github.com/Ensembl/ensembl-vep/issues/2082
-# With --filter_common, a novel variant must not be counted as existing.
+# With --filter_common, a novel variant must not be counted as existing (regression check #issues/2082).
 foreach my $filter_common(0, 1) {
   $runner = get_annotated_buffer_runner({
     input_file => $test_cfg->create_input_file([

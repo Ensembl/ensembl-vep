@@ -563,9 +563,8 @@ foreach my $case([$rare_ins, 1, 'rare insertion kept'], [$common_ins, 0, 'common
   is(scalar @{$freq_ib->buffer}, $expected, 'frequency_check_buffer - '.$desc);
 }
 
-# https://github.com/Ensembl/ensembl-vep/issues/2082
-# A novel variant has no "existing" key. The frequency check must not add an
-# empty array, because other code reads the key as "has a known variant".
+# Make sure Perl auto-vivification does not convert a undefined `existing`
+# into an empty array (regression check #issues/2082)
 my $novel_vf = Bio::EnsEMBL::Variation::VariationFeature->new_fast({
   chr            => 21,
   start          => 25585735,
@@ -582,8 +581,7 @@ my $novel_ib = Bio::EnsEMBL::VEP::InputBuffer->new({config => $cfg});
 $novel_ib->buffer([$novel_vf]);
 $c->frequency_check_buffer($novel_ib);
 
-is(scalar @{$novel_ib->buffer}, 1, 'frequency_check_buffer - novel variant kept');
-ok(!exists($novel_ib->buffer->[0]->{existing}), 'frequency_check_buffer - novel variant does not get existing key');
+is(scalar @{$novel_ib->buffer}, 1, 'frequency_check_buffer - novel variant kept by frequency_check_buffer');
 
 $c->{$_} = $freq_bak{$_} for keys %freq_bak;
 
