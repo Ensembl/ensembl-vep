@@ -563,6 +563,26 @@ foreach my $case([$rare_ins, 1, 'rare insertion kept'], [$common_ins, 0, 'common
   is(scalar @{$freq_ib->buffer}, $expected, 'frequency_check_buffer - '.$desc);
 }
 
+# Make sure Perl auto-vivification does not convert a undefined `existing`
+# into an empty array (regression check #issues/2082)
+my $novel_vf = Bio::EnsEMBL::Variation::VariationFeature->new_fast({
+  chr            => 21,
+  start          => 25585735,
+  end            => 25585735,
+  strand         => 1,
+  allele_string  => 'A/G',
+  variation_name => 'novel_input',
+});
+
+$c->get_frequency_data($novel_vf);
+ok(!exists($novel_vf->{existing}), 'get_frequency_data - novel variant does not get existing key');
+
+my $novel_ib = Bio::EnsEMBL::VEP::InputBuffer->new({config => $cfg});
+$novel_ib->buffer([$novel_vf]);
+$c->frequency_check_buffer($novel_ib);
+
+is(scalar @{$novel_ib->buffer}, 1, 'frequency_check_buffer - novel variant kept by frequency_check_buffer');
+
 $c->{$_} = $freq_bak{$_} for keys %freq_bak;
 
 
