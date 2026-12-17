@@ -155,6 +155,20 @@ is_deeply(
   'log_VariationFeature 3'
 );
 
+{
+  $s = Bio::EnsEMBL::VEP::Stats->new;
+
+  local $vf->{existing} = [];
+  $s->log_VariationFeature($vf);
+  ok(!exists($s->{stats}->{counters}->{existing}), 'log_VariationFeature - empty existing is not counted');
+
+  $s = Bio::EnsEMBL::VEP::Stats->new;
+
+  $vf->{existing} = [{variation_name => 'rs142513484'}];
+  $s->log_VariationFeature($vf);
+  is($s->{stats}->{counters}->{existing}, 1, 'log_VariationFeature - non-empty existing is counted');
+}
+
 $s = Bio::EnsEMBL::VEP::Stats->new;
 my $vfoa = $runner->get_OutputFactory->get_all_VariationFeatureOverlapAlleles($vf)->[1];
 my $hash = $runner->get_OutputFactory->get_all_output_hashes_by_VariationFeature($vf)->[1];
@@ -451,6 +465,28 @@ SKIP: {
   ok(!$lint->errors, 'dump_html - HTML::Lint check no errors') or diag(map {$_->as_string."\n"} $lint->errors);
 
   close STATS;
+}
+
+# https://github.com/Ensembl/ensembl-vep/issues/2082
+# With --filter_common, a novel variant must not be counted as existing (regression check #issues/2082).
+foreach my $filter_common(0, 1) {
+  $runner = get_annotated_buffer_runner({
+    input_file => $test_cfg->create_input_file([
+      [qw(21 25585733 . C T . . .)],
+      [qw(21 25585735 . A G . . .)],
+    ]),
+    check_existing => 1,
+    filter_common => $filter_common,
+  });
+  $runner->get_OutputFactory->get_all_lines_by_InputBuffer($runner->get_InputBuffer);
+
+  my ($novel_existing) = grep {$_->[0] eq 'Novel / existing variants'} @{$runner->stats->finished_stats->{general_stats}};
+
+  is_deeply(
+    $novel_existing,
+    ['Novel / existing variants', '1 (50.0) / 1 (50.0)'],
+    'finished_stats - novel / existing variants - filter_common '.$filter_common
+  );
 }
 
 unlink($test_cfg->{user_file}.'.out_summary.html');

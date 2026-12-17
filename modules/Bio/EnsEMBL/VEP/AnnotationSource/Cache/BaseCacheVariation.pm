@@ -192,7 +192,7 @@ sub get_frequency_data {
 
   my %freq_data;
 
-  foreach my $ex(@{$vf->{existing}}) {
+  foreach my $ex(@{$vf->{existing} || []}) {
 
     my $ex_strand = $ex->{strand} || 1;
 
