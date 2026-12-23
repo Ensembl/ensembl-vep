@@ -60,6 +60,7 @@ use Bio::EnsEMBL::Transcript;
 use Bio::EnsEMBL::Translation;
 use Bio::EnsEMBL::Exon;
 use Bio::EnsEMBL::Attribute;
+use Bio::Tools::CodonTable;
 
 use Scalar::Util qw(weaken);
 use Digest::MD5 qw(md5_hex);
@@ -761,15 +762,54 @@ sub _add_translation {
   # we have to delete slice otherwise the API tries to look up codon tables etc
   # from a non-existent adaptor
   my $slice = delete($tr->{slice});
-  $tr->{_variation_effect_feature_cache}->{peptide} = $translation->seq;
   $tr->{_variation_effect_feature_cache}->{codon_table} = 1;
   if($chr eq 'MT') {
     $tr->{_variation_effect_feature_cache}->{codon_table} = 2;
   }
 
+  # without a slice the API translates with the standard codon table,
+  # so set the sequence here if the transcript uses another one
+  my $codon_table = $tr->{_variation_effect_feature_cache}->{codon_table};
+  $translation->seq($self->_translate($tr, $codon_table)) if $codon_table != 1;
+  $tr->{_variation_effect_feature_cache}->{peptide} = $translation->seq;
+
   $tr->{slice} = $slice;
 
   return $translation;
+}
+
+
+=head2 _translate
+
+  Arg 1      : Bio::EnsEMBL::Transcript $tr
+  Arg 2      : int $codon_table_id
+  Example    : $peptide = $as->_translate($tr, 2)
+  Description: Translate the coding sequence of a transcript with the given
+               NCBI translation table. Follows Bio::EnsEMBL::Transcript::translate(),
+               which can only look up the codon table in a database: an incomplete
+               last codon and the final stop are removed, and an alternative
+               start codon is translated as M.
+  Returntype : string
+  Exceptions : none
+  Caller     : _add_translation()
+  Status     : Stable
+
+=cut
+
+sub _translate {
+  my ($self, $tr, $codon_table_id) = @_;
+
+  my $codon_table = Bio::Tools::CodonTable->new(-id => $codon_table_id);
+
+  my $cds = $tr->translateable_seq;
+  $cds = substr($cds, 0, length($cds) - (length($cds) % 3));
+  return '' unless $cds;
+
+  my $peptide = $codon_table->translate($cds, 0);
+  chop $peptide if $codon_table->is_ter_codon(substr($cds, -3));
+  $peptide =~ s/^./M/ if $codon_table->is_start_codon(substr($cds, 0, 3));
+
+  return $peptide;
 }
 
 

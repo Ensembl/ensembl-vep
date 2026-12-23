@@ -33,7 +33,7 @@ SKIP: {
   no warnings 'once';
 
   ## REMEMBER TO UPDATE THIS SKIP NUMBER IF YOU ADD MORE TESTS!!!!
-  skip 'Bio::DB::HTS::Tabix module not available', 25 unless $Bio::EnsEMBL::VEP::AnnotationSource::File::CAN_USE_TABIX_PM;
+  skip 'Bio::DB::HTS::Tabix module not available', 28 unless $Bio::EnsEMBL::VEP::AnnotationSource::File::CAN_USE_TABIX_PM;
 
   ## BASIC TESTS
   ##############
@@ -229,6 +229,30 @@ SKIP: {
   $ib_mt->finish_annotation();
   is ($ib_mt->buffer->[0]->get_all_TranscriptVariations->[0]->_codon_table, 2, 'codon table for MT chromosome is correct');
   is ($ib_mt->buffer->[0]->get_all_TranscriptVariations->[0]->pep_allele_string, 'I/M', 'codon table for MT chromosome - check allele');
+
+  # the reference peptide must also be translated with the mitochondrial codon table:
+  # MT-ND2 starts with ATT and contains ATA (Met) and TGA (Trp) codons
+  my $tr_mt = $ib_mt->buffer->[0]->get_all_TranscriptVariations->[0]->transcript;
+  is(
+    $tr_mt->{_variation_effect_feature_cache}->{peptide},
+    'MNPLAQPVIYSTIFAGTLITALSSHWFFTWVGLEMNMLAFIPVLTKKMNPRSTEAAIKYFLTQATASMILLMAILFNNMLSGQWTMTNTTNQYSSLMIMMAMAMKLGMAPFHFWVPEVTQGTPLTSGLLLLTWQKLAPISIMYQISPSLNVSLLLTLSILSIMAGSWGGLNQTQLRKILAYSSITHMGWMMAVLPYNPNMTILNLTIYIILTTTAFLLLNLNSSTTTLLLSRTWNKLTWLTPLIPSTLLSLGGLPPLTGFLPKWAIIEEFTKNNSLIIPTIMATITLLNLYFYLRLIYSTSITLLPMSNNVKMKWQFEHTKPTPFLPTLIALTTLLLPISPFMLMIL',
+    'peptide for MT chromosome'
+  );
+
+  # frameshift at codon 35 (ATA), HGVSp takes the reference residue from this peptide
+  $ib_mt = Bio::EnsEMBL::VEP::InputBuffer->new({
+    config => $runner_mt->config,
+    parser => Bio::EnsEMBL::VEP::Parser::VCF->new({
+      config => $runner_mt->config,
+      file => $test_cfg->create_input_file([qw(MT 4572 var2 AT A . . .)]),
+      valid_chromosomes => ['MT']
+    })
+  });
+  $ib_mt->next();
+  warning { $gtf_mt->annotate_InputBuffer($ib_mt) };
+  $ib_mt->finish_annotation();
+  my $tva_mt = $ib_mt->buffer->[0]->get_all_TranscriptVariations->[0]->get_all_alternate_TranscriptVariationAlleles->[0];
+  like($tva_mt->hgvs_protein, qr/p\.Met35Lysfs/, 'HGVSp for MT chromosome - reference residue');
 
 }
 
