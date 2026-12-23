@@ -73,6 +73,7 @@ our %DEFAULTS = (
   custom_vcf_shift => $Bin.'/testdata/custom/test_shift_3prime.vcf.gz',
   custom_sv_vcf  => $Bin.'/testdata/custom/test_sv.vcf.gz',
   custom_gff     => $Bin.'/testdata/custom/test.gff.gz',
+  custom_gff_chrm => $Bin.'/testdata/custom/test_chrM.gff.gz',
   custom_refseq_gff => $Bin.'/testdata/custom/refseq.gff.gz',
   custom_refseq_gff_v2 => $Bin.'/testdata/custom/refseq_v2.gff.gz',
   custom_gencode_promoter_gff => $Bin.'/testdata/custom/test_gencode_promoter.gff.gz',

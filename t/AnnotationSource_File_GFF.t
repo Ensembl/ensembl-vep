@@ -22,6 +22,7 @@ use FindBin qw($Bin);
 use Bio::EnsEMBL::Variation::Utils::VariationEffect qw(overlap);
 
 use lib $Bin;
+use File::Temp qw(tempdir);
 use VEPTestingConfig;
 my $test_cfg = VEPTestingConfig->new();
 
@@ -33,7 +34,7 @@ SKIP: {
   no warnings 'once';
 
   ## REMEMBER TO UPDATE THIS SKIP NUMBER IF YOU ADD MORE TESTS!!!!
-  skip 'Bio::DB::HTS::Tabix module not available', 59 unless $Bio::EnsEMBL::VEP::AnnotationSource::File::CAN_USE_TABIX_PM;
+  skip 'Bio::DB::HTS::Tabix module not available', 72 unless $Bio::EnsEMBL::VEP::AnnotationSource::File::CAN_USE_TABIX_PM;
 
   ## BASIC TESTS
   ##############
@@ -571,6 +572,44 @@ SKIP: {
     },
     'annotate_InputBuffer - gff_type gencode_promoter'
   );
+
+  ## Test mitochondrial chromosome under its UCSC/GENCODE name
+  # make a FASTA file with the MT sequence named chrM
+  my $chrm_dir = tempdir(CLEANUP => 1);
+  open my $chrm_fh, '>', "$chrm_dir/chrM.fa" or die "ERROR: Could not write to $chrm_dir/chrM.fa: $!";
+  print $chrm_fh ">chrM\n".$as->get_slice('MT')->seq."\n";
+  close $chrm_fh;
+
+  my $runner_chrm = Bio::EnsEMBL::VEP::Runner->new({
+    %{$test_cfg->base_testing_cfg},
+    input_file => $test_cfg->create_input_file([qw(chrM 3379 var1 C T . . .)]),
+    fasta => "$chrm_dir/chrM.fa"
+  });
+  $runner_chrm->init();
+
+  my $gff_chrm = Bio::EnsEMBL::VEP::AnnotationSource::File::GFF->new({file => $test_cfg->{custom_gff_chrm}, config => $runner_chrm->config});
+
+  my $ib_chrm = Bio::EnsEMBL::VEP::InputBuffer->new({
+    config => $runner_chrm->config,
+    parser => Bio::EnsEMBL::VEP::Parser::VCF->new({
+      config => $runner_chrm->config,
+      file => $test_cfg->{user_file},
+      valid_chromosomes => ['chrM']
+    })
+  });
+  is(ref($ib_chrm->next()), 'ARRAY', 'check buffer next (chrM)');
+
+  $gff_chrm->annotate_InputBuffer($ib_chrm);
+  $ib_chrm->finish_annotation();
+
+  my $tv_chrm = $ib_chrm->buffer->[0]->get_all_TranscriptVariations->[0];
+  is($tv_chrm->_codon_table, 2, 'codon table for chrM chromosome is correct');
+  # CGA to TGA in codon 25 of MT-ND1: Trp with table 2, stop with table 1
+  is($tv_chrm->pep_allele_string, 'R/W', 'codon table for chrM chromosome - check allele');
+
+  # chromosome names that should (not) be recognised as mitochondrial
+  is($as->_is_mitochondrial_chr($_), 1, "_is_mitochondrial_chr - $_") for qw(MT M chrMT chrM NC_012920.1);
+  is($as->_is_mitochondrial_chr($_), 0, "_is_mitochondrial_chr - $_ is not") for qw(21 chr21 X chrMT_random NC_000021.9);
 }
 
 done_testing();

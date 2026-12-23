@@ -763,7 +763,7 @@ sub _add_translation {
   my $slice = delete($tr->{slice});
   $tr->{_variation_effect_feature_cache}->{peptide} = $translation->seq;
   $tr->{_variation_effect_feature_cache}->{codon_table} = 1;
-  if($chr eq 'MT') {
+  if($self->_is_mitochondrial_chr($chr)) {
     $tr->{_variation_effect_feature_cache}->{codon_table} = 2;
   }
 
@@ -793,6 +793,30 @@ sub _record_is_gene {
   return 1 if $record->{type} eq 'RNA';
 
   return 0;
+}
+
+
+=head2 _is_mitochondrial_chr
+
+  Arg 1      : string $chr
+  Example    : $is_mt = $as->_is_mitochondrial_chr('chrM')
+  Description: Establish if a chromosome name is one of the names used for the
+               vertebrate mitochondrial genome: MT (Ensembl), chrM
+               (UCSC/GENCODE), the variants M and chrMT, or the human RefSeq
+               accession NC_012920.1. Transcripts on these are translated with
+               the vertebrate mitochondrial code (NCBI translation table 2).
+               Only the name is checked, not the species.
+  Returntype : bool
+  Exceptions : none
+  Caller     : _add_translation()
+  Status     : Stable
+
+=cut
+
+sub _is_mitochondrial_chr {
+  my ($self, $chr) = @_;
+
+  return $chr =~ /^(?:chr)?MT?$|^NC_012920\.1$/ ? 1 : 0;
 }
 
 
